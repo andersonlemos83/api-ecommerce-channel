@@ -28,21 +28,13 @@ spring:
   web:
     locale: pt_BR
     locale-resolver: fixed
-  cloud:
-    openfeign:
-      client:
-        config:
-          default:
-            connectTimeout: 15000
-            readTimeout: 15000
-            loggerLevel: FULL # NONE, BASIC, HEADERS, FULL
 
 server:
-  port: 8383
+  port: 0
 
 management:
   server:
-    port: 9393
+    port: 0
 
 email:
   from: no-reply-test@gmail.com

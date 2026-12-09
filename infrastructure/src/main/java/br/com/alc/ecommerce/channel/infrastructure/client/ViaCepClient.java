@@ -1,22 +1,16 @@
 package br.com.alc.ecommerce.channel.infrastructure.client;
 
-import br.com.alc.ecommerce.channel.infrastructure.client.fallback.ViaCepClientFallbackFactory;
 import br.com.alc.ecommerce.channel.infrastructure.dto.address.AddressResponseDto;
-import feign.Headers;
-import org.springframework.cloud.openfeign.FeignClient;
-import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.service.annotation.GetExchange;
+import org.springframework.web.service.annotation.HttpExchange;
 
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 
-@SuppressWarnings("squid:S7091") // Circular dependencies between classes across packages
-@FeignClient(name = "api-via-cep",
-        url = "${client.via-cep.url}",
-        fallbackFactory = ViaCepClientFallbackFactory.class)
+@HttpExchange
 public interface ViaCepClient {
 
-    @Headers("Content-Type: " + APPLICATION_JSON_VALUE)
-    @GetMapping(value = "/ws/{zipCode}/json/", consumes = APPLICATION_JSON_VALUE)
+    @GetExchange(value = "/ws/{zipCode}/json/", accept = APPLICATION_JSON_VALUE)
     AddressResponseDto findByZipCode(@PathVariable("zipCode") String zipCode);
 
 }

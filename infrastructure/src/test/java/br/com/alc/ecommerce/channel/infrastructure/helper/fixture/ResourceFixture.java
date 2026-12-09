@@ -1,6 +1,6 @@
 package br.com.alc.ecommerce.channel.infrastructure.helper.fixture;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.apache.commons.lang3.SystemUtils;
 import org.springframework.util.StreamUtils;
 

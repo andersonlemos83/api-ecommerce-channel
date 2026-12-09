@@ -4,14 +4,16 @@ import br.com.alc.ecommerce.channel.infrastructure.cucumber.datatable.messaging.
 import br.com.alc.ecommerce.channel.infrastructure.helper.fixture.JsonFixture;
 import br.com.alc.ecommerce.channel.infrastructure.helper.manager.RabbitMqManager;
 import lombok.AllArgsConstructor;
+import org.awaitility.Awaitility;
 import org.springframework.stereotype.Component;
 
 import java.text.MessageFormat;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 
 import static java.util.stream.Collectors.joining;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 @Component
 @AllArgsConstructor
@@ -25,11 +27,16 @@ public class MessagingVerifier {
 
     public void verify(MessagingDataTable messagingDataTable) {
         String expectedJson = getExpectedJson(messagingDataTable);
-        String returnedJson = getQueueJson(messagingDataTable);
-
         String errorMessage = MessageFormat.format("Expected message should be published in the queue {0}", messagingDataTable.getQueueName());
-        assertNotNull(errorMessage, expectedJson);
-        assertEquals(errorMessage, expectedJson, returnedJson);
+        assertNotNull(expectedJson, errorMessage);
+
+        Awaitility.await()
+                .atMost(Duration.ofSeconds(30))
+                .pollInterval(Duration.ofMillis(100))
+                .until(() -> rabbitMqManager.getMessageCount(messagingDataTable.getQueueName()) > 0);
+
+        String returnedJson = getQueueJson(messagingDataTable);
+        assertEquals(expectedJson, returnedJson, errorMessage);
     }
 
     public void verifyEmptyQueues(List<String> queues) {
@@ -39,7 +46,7 @@ public class MessagingVerifier {
     public void verifyEmptyQueue(String queueName) {
         List<String> messages = rabbitMqManager.getMessages(queueName);
         String errorMessage = MessageFormat.format("No message should be published in the queue {0}", queueName);
-        assertTrue(errorMessage, messages.isEmpty());
+        assertTrue(messages.isEmpty(), errorMessage);
     }
 
     public void verifyQuantityQueues(List<MessagingDataTable> messagingDataTableList) {
@@ -47,9 +54,14 @@ public class MessagingVerifier {
     }
 
     public void verifyQuantityQueue(MessagingDataTable expected) {
-        Integer quantityReturned = rabbitMqManager.getMessageCount(expected.getQueueName());
         String errorMessage = MessageFormat.format("Expected message should be published in the queue {0}", expected.getQueueName());
-        assertEquals(errorMessage, expected.getQuantity(), quantityReturned);
+        Awaitility.await()
+                .atMost(Duration.ofSeconds(30))
+                .pollInterval(Duration.ofMillis(100))
+                .untilAsserted(() -> {
+                    Integer quantityReturned = rabbitMqManager.getMessageCount(expected.getQueueName());
+                    assertEquals(expected.getQuantity(), quantityReturned, errorMessage);
+                });
     }
 
     private String getExpectedJson(MessagingDataTable messagingDataTable) {
@@ -60,7 +72,7 @@ public class MessagingVerifier {
         List<String> messages = rabbitMqManager.getMessages(messagingDataTable.getQueueName());
         return Optional.ofNullable(messages)
                 .filter(m -> !m.isEmpty())
-                .map(m -> m.stream().collect(joining("; ", "", "")))
+                .map(m -> String.join("; ", m))
                 .orElse(null);
     }
 }

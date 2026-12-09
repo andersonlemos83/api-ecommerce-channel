@@ -9,32 +9,32 @@ import br.com.alc.ecommerce.channel.core.service.watch.impl.RealWatchService;
 import br.com.alc.ecommerce.channel.infrastructure.configuration.BeanConfiguration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.mockito.junit.jupiter.MockitoExtension;
 
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SuppressWarnings("java:S5786") // Public required for JUnit test suite
-@ExtendWith(SpringExtension.class)
+@ExtendWith(MockitoExtension.class)
 public class BeanConfigurationTest {
 
     @Test
     void whenExecutingZipCodeGeneratorServiceMethodThenShouldReturnAnInstanceOfZipCodeGeneratorServiceImpl() {
         BeanConfiguration beanConfiguration = new BeanConfiguration();
         ZipCodeGeneratorService zipCodeGeneratorService = beanConfiguration.zipCodeGeneratorService();
-        assertTrue("Should return an instance of ZipCodeGeneratorServiceImpl", zipCodeGeneratorService instanceof ZipCodeGeneratorServiceImpl);
+        assertTrue(zipCodeGeneratorService instanceof ZipCodeGeneratorServiceImpl, "Should return an instance of ZipCodeGeneratorServiceImpl");
     }
 
     @Test
     void whenExecutingOrderGeneratorServiceMethodThenShouldReturnAnInstanceOfOrderGeneratorServiceImpl() {
         BeanConfiguration beanConfiguration = new BeanConfiguration();
         OrderGeneratorService orderGeneratorService = beanConfiguration.orderGeneratorService(beanConfiguration.watchService());
-        assertTrue("Should return an instance of OrderGeneratorServiceImpl", orderGeneratorService instanceof OrderGeneratorServiceImpl);
+        assertTrue(orderGeneratorService instanceof OrderGeneratorServiceImpl, "Should return an instance of OrderGeneratorServiceImpl");
     }
 
     @Test
     void whenExecutingWatchServiceMethodThenShouldReturnAnInstanceOfRealWatchService() {
         BeanConfiguration beanConfiguration = new BeanConfiguration();
         WatchService watchService = beanConfiguration.watchService();
-        assertTrue("Should return an instance of RealWatchService", watchService instanceof RealWatchService);
+        assertTrue(watchService instanceof RealWatchService, "Should return an instance of RealWatchService");
     }
 }

@@ -11,6 +11,7 @@ import org.junit.platform.suite.api.SuiteDisplayName;
 
 @Suite
 @SelectClasses({
+        ArchitectureTest.class,
         AllDomainUnitTests.class,
         AllExceptionUnitTests.class,
         AllInputPortUnitTests.class,

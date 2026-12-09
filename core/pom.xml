@@ -14,7 +14,7 @@
     <artifactId>api-ecommerce-channel-core</artifactId>
 
     <properties>
-        <java.version>21</java.version>
+        <java.version>25</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <resource.delimiter>~</resource.delimiter>
@@ -27,8 +27,7 @@
         <sonar.language>java</sonar.language>
         <sonar.sourceEncoding>UTF-8</sonar.sourceEncoding>
         <sonar.exclusions>
-            src/test/java/**/*,
-            src/main/java/br/com/alc/ecommerce/channel/core/EcommerceChannelCoreApplication.java
+            src/test/java/**/*
         </sonar.exclusions>
         <sonar.inclusions>
             src/main/java/br/com/alc/ecommerce/channel/core/**
@@ -37,23 +36,10 @@
 
     <dependencyManagement>
         <dependencies>
-            <dependency>
-                <groupId>org.junit</groupId>
-                <artifactId>junit-bom</artifactId>
-                <version>5.12.0</version>
-                <type>pom</type>
-                <scope>import</scope>
-            </dependency>
         </dependencies>
     </dependencyManagement>
 
     <dependencies>
-        <!-- spring-boot -->
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot</artifactId>
-        </dependency>
-
         <!-- datafaker -->
         <dependency>
             <groupId>net.datafaker</groupId>
@@ -72,7 +58,6 @@
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
-            <version>1.18.36</version>
             <scope>compile</scope>
             <optional>true</optional>
         </dependency>
@@ -93,17 +78,17 @@
             <scope>compile</scope>
         </dependency>
 
-        <!-- jackson - jackson-datatype-jsr310 -->
+        <!-- jackson 3 -->
         <dependency>
-            <groupId>com.fasterxml.jackson.datatype</groupId>
-            <artifactId>jackson-datatype-jsr310</artifactId>
+            <groupId>tools.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
             <scope>compile</scope>
         </dependency>
 
-        <!-- spring-boot - test -->
+        <!-- test - mockito -->
         <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-test</artifactId>
+            <groupId>org.mockito</groupId>
+            <artifactId>mockito-junit-jupiter</artifactId>
             <scope>test</scope>
         </dependency>
 
@@ -131,6 +116,14 @@
             <version>5.4.0</version>
             <scope>test</scope>
         </dependency>
+
+        <!-- test - archunit -->
+        <dependency>
+            <groupId>com.tngtech.archunit</groupId>
+            <artifactId>archunit-junit5</artifactId>
+            <version>1.4.1</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
@@ -141,7 +134,7 @@
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.14.0</version>
                 <configuration>
-                    <release>21</release>
+                    <release>25</release>
                     <compilerArgs>
                         <arg>-parameters</arg>
                         <arg>-proc:full</arg>
@@ -160,7 +153,7 @@
                     </includes>
                     <runOrder>alphabetical</runOrder>
                     <useSystemClassLoader>false</useSystemClassLoader>
-                    <argLine>${surefireJacocoAgent}</argLine>
+                    <argLine>${surefireJacocoAgent} -Xms512M -Xmx2G -Xss4M</argLine>
                 </configuration>
             </plugin>
 
@@ -168,7 +161,7 @@
             <plugin>
                 <groupId>org.jacoco</groupId>
                 <artifactId>jacoco-maven-plugin</artifactId>
-                <version>0.8.12</version>
+                <version>0.8.14</version>
                 <executions>
                     <execution>
                         <id>pre-unit-test</id>

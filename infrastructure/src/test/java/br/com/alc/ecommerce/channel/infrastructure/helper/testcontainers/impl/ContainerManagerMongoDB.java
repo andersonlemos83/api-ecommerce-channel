@@ -2,6 +2,7 @@ package br.com.alc.ecommerce.channel.infrastructure.helper.testcontainers.impl;
 
 import lombok.SneakyThrows;
 import lombok.extern.log4j.Log4j2;
+import org.springframework.test.context.DynamicPropertyRegistry;
 import org.testcontainers.containers.Container;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.MongoDBContainer;
@@ -10,8 +11,6 @@ import org.testcontainers.utility.DockerImageName;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.concurrent.TimeUnit;
-
-import static java.util.Collections.singletonList;
 
 @Log4j2
 @SuppressWarnings("squid:S2925") // "Thread.sleep" should not be used in tests
@@ -24,16 +23,14 @@ public class ContainerManagerMongoDB extends AbstractContainerManager {
     private static final String[] REPLICA_SET_COMMAND = {"sh", "-c", "mongo --username admin --password secret --authenticationDatabase admin --eval 'rs.initiate()' --quiet"};
 
     @Override
-    protected GenericContainer createContainer() {
+    protected GenericContainer<?> createContainer() {
         MongoDBContainer container = new MongoDBContainer(DockerImageName.parse("mongo:4.2.24"))
                 .withEnv("MONGO_INITDB_ROOT_USERNAME", "admin")
                 .withEnv("MONGO_INITDB_ROOT_PASSWORD", "secret")
                 .withEnv("MONGO_INITDB_DATABASE", "ecommerce_db")
                 .withCommand("--replSet", "rs0")
                 .withStartupTimeout(Duration.ofSeconds(180))
-                .withPrivilegedMode(true)
-                .withReuse(false);
-        container.setPortBindings(singletonList(MONGO_PORT + ":" + MONGO_PORT));
+                .withPrivilegedMode(true);
         container.withExposedPorts(MONGO_PORT);
         return container;
     }
@@ -41,6 +38,15 @@ public class ContainerManagerMongoDB extends AbstractContainerManager {
     @Override
     protected String createContainerName() {
         return "MongoDB";
+    }
+
+    @Override
+    public void registerProperties(DynamicPropertyRegistry registry) {
+        registry.add("spring.data.mongodb.uri", () -> String.format(
+                "mongodb://admin:secret@%s:%d/ecommerce_db?authSource=admin&directConnection=true",
+                getInstance().getHost(),
+                getInstance().getMappedPort(MONGO_PORT)
+        ));
     }
 
     @SneakyThrows
@@ -75,10 +81,12 @@ public class ContainerManagerMongoDB extends AbstractContainerManager {
 
     private boolean isReplicaSetSuccessful() throws IOException, InterruptedException {
         Container.ExecResult execResult = getInstance().execInContainer(REPLICA_SET_COMMAND);
-        boolean sucessful = execResult.getStdout().contains("\"ok\" : 1");
-        if (!sucessful) {
+        boolean successful = execResult.getStdout().contains("\"ok\" : 1")
+                || execResult.getStdout().contains("already initialized")
+                || execResult.getStderr().contains("already initialized");
+        if (!successful) {
             log.info("MongoDB replica set was not initialized: {}", execResult.getStderr());
         }
-        return sucessful;
+        return successful;
     }
 }

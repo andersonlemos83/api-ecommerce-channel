@@ -6,14 +6,16 @@ import br.com.alc.ecommerce.channel.infrastructure.helper.repository.OrderReposi
 import br.com.alc.ecommerce.channel.infrastructure.helper.util.ObjectMapperHelper;
 import br.com.alc.ecommerce.channel.infrastructure.persistence.document.OrderDocument;
 import lombok.AllArgsConstructor;
+import org.awaitility.Awaitility;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
 import static java.util.Comparator.comparing;
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @Component
 @AllArgsConstructor
@@ -29,21 +31,23 @@ public class OrderDocumentVerifier {
                 .map(ObjectMapperHelper::generateJson)
                 .toList();
 
-        List<String> returneds = orderRepositoryHelper.findAll()
-                .stream()
-                .peek(orderDocument -> orderDocument.setId(null))
-                .sorted(buildOrderDocumentComparator())
-                .map(ObjectMapperHelper::generateJson)
-                .toList();
+        Awaitility.await()
+                .atMost(Duration.ofSeconds(15))
+                .pollInterval(Duration.ofMillis(100))
+                .untilAsserted(() -> {
+                    List<String> returneds = orderRepositoryHelper.findAll()
+                            .stream()
+                            .peek(orderDocument -> orderDocument.setId(null))
+                            .sorted(buildOrderDocumentComparator())
+                            .map(ObjectMapperHelper::generateJson)
+                            .toList();
 
-        assertEquals("Should return the expected number of Orders.", expecteds.size(), returneds.size());
+                    assertEquals(expecteds.size(), returneds.size(), "Should return the expected number of Orders.");
 
-        for (int i = 0; i < documentDataTableList.size(); i++) {
-            String expected = expecteds.get(i);
-            String returned = returneds.get(i);
-
-            assertEquals(expected, returned);
-        }
+                    for (int i = 0; i < documentDataTableList.size(); i++) {
+                        assertEquals(expecteds.get(i), returneds.get(i));
+                    }
+                });
     }
 
     private Comparator<OrderDocument> buildOrderDocumentComparator() {

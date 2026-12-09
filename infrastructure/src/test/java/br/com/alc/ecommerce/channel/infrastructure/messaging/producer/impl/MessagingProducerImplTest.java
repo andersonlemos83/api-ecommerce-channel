@@ -9,7 +9,7 @@ import org.mockito.Mock;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageBuilder;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
-import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import static br.com.alc.ecommerce.channel.infrastructure.helper.util.ObjectMapperHelper.generateJson;
 import static java.nio.charset.StandardCharsets.UTF_8;
@@ -17,7 +17,7 @@ import static org.mockito.Mockito.*;
 import static org.springframework.amqp.core.MessageProperties.CONTENT_TYPE_JSON;
 
 @SuppressWarnings("java:S5786") // Public required for JUnit test suite
-@ExtendWith(SpringExtension.class)
+@ExtendWith(MockitoExtension.class)
 public class MessagingProducerImplTest {
 
     @InjectMocks
