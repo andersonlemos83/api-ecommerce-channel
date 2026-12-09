@@ -1,77 +1,73 @@
-# AGENTS.md — `api-ecommerce-channel`
+# AGENTS.md
 
-Guia operacional para agentes de IA que trabalham neste repositório.
+Guia canônico para agentes de IA e desenvolvedores trabalhando neste repositório.
 
-## Stack & Módulos
+## Propósito
+API de canal de e-commerce em **Java 25** e **Spring Boot 4.2.0**, estruturada em Arquitetura Hexagonal (Ports & Adapters) com WebFlux, MongoDB, RabbitMQ, Redis, JavaMailSender e clientes HTTP declarativos (`@HttpExchange` + `RestClient`).
 
-- **Java 25** + **Spring Boot 4.2.0** + **Spring Cloud 2026.0.0** + **Maven multi-módulo**.
-- **`core`**: Núcleo de domínio em **Java puro** (Ports & Adapters). Proibido depender de `org.springframework..`, `jakarta.persistence..` ou `infrastructure..` (validado por `ArchitectureTest` via ArchUnit).
-- **`infrastructure`**: Adaptadores WebFlux (`OrderController`), mensageria RabbitMQ (`spring-boot-starter-rabbitmq` + `@EnableRabbit`), MongoDB (`MongoConfiguration`), Redis cache, e-mail (`JavaMailSender`), clientes HTTP declarativos (`@HttpExchange` + `RestClient` HTTP/1.1) e resiliência (`Resilience4j`).
+## Documentação e Instructions Obrigatórios
+Antes de alterar código ou testes, consulte o guia específico da área:
+- **Domínio e estados:** `docs/domain.md` e `docs/c4-architecture.md`.
+- **Código de produção e arquitetura:** `.github/instructions/architecture-and-code.instructions.md` (hexagonal, `BeanConfiguration`, adapters, `@HttpExchange`, Jackson 3 e tratamento de erros).
+- **Testes unitários:** `.github/instructions/unit-tests.instructions.md` (suites `AllTests`, Mockito, Instancio, ArchUnit, JaCoCo).
+- **Testes de aceitação:** `.github/instructions/acceptance-tests.instructions.md` (Cucumber PT, catálogo de steps, `JsonFixture`, Testcontainers + `@DynamicPropertySource`, `Awaitility`).
+
+## Mapa de Módulos
+- `core`: Regras de negócio, entidades de domínio, `UseCase`s (`port/input`) e `OutPort`s (`port/output`). **Java 25 puro** (sem Spring, JPA ou brokers).
+- `infrastructure`: Adaptadores WebFlux (`OrderController`), persistência **MongoDB**, mensageria **RabbitMQ**, cache **Redis**, e-mail (**JavaMailSender**) e clientes **RestClient (`@HttpExchange`)**.
+
+## Princípios de Design e Desenvolvimento
+1. **Simple Design de Kent Beck (nesta ordem de prioridade):**
+   1) Todos os testes passam; 2) Sem duplicação; 3) Expressa claramente a intenção; 4) Mínimo de classes e métodos (nunca sacrifique os 3 primeiros).
+2. **SRP (Princípio da Responsabilidade Única):** cada classe/módulo deve ter um único motivo para mudar.
+3. **Sem Train Wreck e sem Feature Envy:** aplique *Tell, Don't Ask* e Lei de Demeter — encapsule transições de estado e consultas dentro do domínio (`Order`).
+4. **Clean Architecture:** políticas de domínio (`core`) isoladas de mecanismos (web, banco, broker); dependências apontam sempre para o `core` (validado por `ArchitectureTest`).
+5. **GOOS (*Outside-In* guiado por testes):** para todo comportamento observável de sistema, comece pelo **teste de aceitação** descrevendo o comportamento externo, implemente em ciclos pequenos de teste unitário (Red → Green → Refactor) e valide o fluxo ponta a ponta.
 
 ## Comandos Oficiais
+> **Atenção (PowerShell):** Sempre coloque flags `-D` com ponto entre aspas: `"-Dpropriedade=valor"`.
 
-- **Build completo (obrigatório antes de concluir qualquer tarefa):**
-  ```powershell
-  mvn -U -B clean install "-Dmaven.test.redirectTestOutputToFile=true"
-  ```
-- **Auditoria de depreciações:**
-  ```powershell
-  mvn -B clean test-compile "-Dmaven.compiler.showDeprecation=true"
-  ```
-- **Testes rápidos do `core`:**
-  - Windows: `.\scripts\test-fast.ps1`
-  - Linux/macOS: `./scripts/test-fast.sh`
+| Camada | Comando | Quando usar |
+|---|---|---|
+| 1. Rápida (`core`) | `mvn -B -pl core test "-Dmaven.test.redirectTestOutputToFile=true"` | A cada mudança no domínio/regras |
+| 2. Verificação (`core`) | `mvn -B -pl core verify "-Dmaven.test.redirectTestOutputToFile=true"` | ArchUnit + JaCoCo no `core` |
+| 3. Unitários (`infrastructure`) | `mvn -B -pl infrastructure test "-Dtest=UnitTests" "-Dmaven.test.redirectTestOutputToFile=true"` | Ao mexer em unitários da infra |
+| 4. Aceitação (`infrastructure`) | `mvn -B -pl infrastructure test "-Dtest=RunCucumberTest" "-Dmaven.test.redirectTestOutputToFile=true"` | Cenários Cucumber (requer Docker) |
+| 5. Validação final (Pronto) | `mvn -U -B clean install "-Dmaven.test.redirectTestOutputToFile=true"` | **Obrigatório** para concluir qualquer feature (requer Docker) |
 
-## Regras Invioláveis
+Scripts prontos: `.\scripts\test-fast.ps1` (Windows) ou `./scripts/test-fast.sh` (Linux/macOS).
 
-1. **Surefire e Suites `@Suite`:** O `maven-surefire-plugin` executa `**/*AllTests*.java`. Todo novo `*Test.java` deve ser registrado na suite correspondente (`UnitTests.java` / `All*UnitTests.java`).
-2. **Jackson 3 exclusivo:** Use apenas `tools.jackson.databind.*`. Não introduza `com.fasterxml.jackson.databind.*`.
-3. **PowerShell no Windows:** Sempre envolva propriedades `-D` com ponto entre aspas duplas (ex.: `"-Dmaven.test.redirectTestOutputToFile=true"`).
-4. **JaCoCo e `-DargLine`:** Nunca passe `-DargLine=...` na CLI do Maven; isso sobrescreve `${surefireJacocoAgent}` e zera a cobertura.
-5. **Testcontainers & Awaitility:** Use portas dinâmicas (`@DynamicPropertySource`) e `Awaitility` em fluxos assíncronos. Nunca use `Thread.sleep` nem `setPortBindings`.
-6. **Segurança:** Nunca versione senhas literais em `.yml`; use variáveis de ambiente.
+## Definição de Pronto (Critérios Obrigatórios)
+Uma feature **só é considerada concluída** quando atender **todos** os critérios abaixo:
+1. **`mvn -U -B clean install` passando 100%** (zero falhas ou erros nos módulos `core` e `infrastructure`).
+2. **Cobertura de 100%:** inspecione os relatórios JaCoCo após `mvn -U -B clean install`; os POMs geram relatórios, mas não configuram uma regra `jacoco:check` que imponha esse percentual.
+3. **Teste de aceitação obrigatório** para todo comportamento observável do sistema.
+4. Todos os novos `*Test.java` registrados nas Suites (`All*UnitTests` / `UnitTests`), pois o Surefire executa apenas `**/*AllTests*.java`.
+5. Nenhuma violação de ArchUnit ou SonarCloud introduzida.
 
-## Documentação por escopo
-
-Antes de alterar código ou testes, consulte `docs/domain.md` e os guias relevantes em `.github/instructions/`: `architecture-and-code.instructions.md`, `unit-tests.instructions.md` e `acceptance-tests.instructions.md`. Consulte `docs/c4-architecture.md` para a visão geral.
+## Regras Invioláveis (NUNCA faça)
+1. **Nunca** importe `org.springframework.*`, `jakarta.persistence.*` ou `infrastructure.*` dentro do `core`.
+2. **Nunca** dê uma feature por concluída sem rodar `mvn -U -B clean install` com todos os testes passando, nem desabilite testes/checks para forçar sucesso.
+3. **Nunca** introduza *Train Wreck* ou *Feature Envy*; encapsule comportamento no domínio (`Order`).
+4. **Nunca** fixe portas de host (`setPortBindings`) no Testcontainers; use portas dinâmicas com `@DynamicPropertySource`.
+5. **Nunca** use `Thread.sleep` em testes; use `Awaitility`.
+6. **Nunca** use assertions do JUnit 4 (`org.junit.Assert.*`); use JUnit Jupiter (`org.junit.jupiter.api.Assertions.*`).
+7. **Nunca** use `LocalDateTime.now()` em regras de negócio; injete `WatchService`.
+8. **Nunca** passe `-DargLine=...` na CLI (sobrescreve `${surefireJacocoAgent}` configurado nos `pom.xml`).
+9. **Nunca** versione senhas literais em `.yml` ou exponha dados sensíveis em logs ou fixtures.
 
 ## Fluxo para agentes
+- Inspecione `git status` e preserve alterações preexistentes; não reverta nem sobrescreva trabalho alheio.
+- Consulte os guias por escopo e confirme detalhes no código e nos POMs: exemplos e documentação podem ficar defasados.
+- Comece por testes de aceitação para comportamento observável, implemente em ciclos pequenos e execute as verificações pertinentes.
+- Relate comandos executados, resultados e bloqueios reais. Se Docker, JDK, rede ou cobertura impedirem a validação final, não declare a feature concluída.
 
-- Inspecione o estado do repositório e preserve alterações preexistentes; confirme detalhes no código e nos POMs.
-- Para comportamento observável, comece pela aceitação e evolua em ciclos pequenos de testes unitários.
-- Execute as verificações pertinentes e o build completo; informe comandos, falhas e bloqueios reais.
-- Inspecione os relatórios JaCoCo: o sucesso do Maven não comprova um percentual de cobertura.
-- Não exponha segredos, dados pessoais ou dados sensíveis de pagamento em logs ou fixtures.
-
-## Navegação e responsabilidades
-
-| Necessidade | Ponto de partida |
-|---|---|
-| Contratos HTTP | `infrastructure/.../web/controller/OrderController.java` |
-| Regras e estados | `docs/domain.md`, `core/.../domain/order/Order.java` e casos de uso |
-| Integração com checkout e ViaCEP | `infrastructure/.../client/` e `adapter/output/` |
-| Persistência de pedidos | `infrastructure/.../persistence/` e portas do core |
-| Cenários de sistema | `infrastructure/src/test/resources/features/` |
-| Testes rápidos e suites | `core/.../AllTests.java`, `UnitTests.java` e `scripts/` |
-
-## Critérios de entrega e cuidados
-
-- Preserve a fronteira `infrastructure → core`: Spring, MongoDB, RabbitMQ e clientes externos ficam na infraestrutura. A regra ArchUnit cobre Spring, JPA e o pacote infrastructure; ela não verifica todos os mecanismos possíveis.
-- Para comportamento observável, descreva o comportamento em aceitação e cubra detalhes de regras e colaborações em testes unitários. Confira que novas classes estão na hierarquia selecionada pelo Surefire.
-- Execute `mvn -U -B clean install "-Dmaven.test.redirectTestOutputToFile=true"` com JDK 25 e Docker para validar a mudança. Inspecione os relatórios JaCoCo de cada módulo; o POM gera relatórios e não impõe sozinho 100% por `jacoco:check`.
-- Não declare cobertura total por causa de um build verde; informe contadores, falhas e validações que não foram possíveis. Não desative testes para contornar problemas.
-- Confirme versões e efeitos no código: documentação pode ficar defasada. Nunca conclua que um controle de idempotência é atômico apenas por consultar um status.
-- Evite payloads integrais em logs, pois pedidos e callbacks podem conter dados pessoais e sensíveis. Há padrões legados que precisam de atenção; não os reproduza.
-
-## Comandos complementares
-
-```powershell
-# Testes e relatório do core
-mvn -B -pl core verify "-Dmaven.test.redirectTestOutputToFile=true"
-# Testes unitários de infraestrutura; pode exigir core instalado
-mvn -B -pl infrastructure test "-Dtest=UnitTests" "-Dmaven.test.redirectTestOutputToFile=true"
-# Aceitação isolada; requer Docker e dependências do reactor disponíveis
-mvn -B -pl infrastructure test "-Dtest=RunCucumberTest" "-Dmaven.test.redirectTestOutputToFile=true"
-```
-
-WireMock usa atualmente porta 9090; GreenMail também abre portas de teste. Evite executar simultaneamente suites que disputem os mesmos recursos. Relatórios de testes ficam em `target/surefire-reports/` e relatórios de cobertura em `target/site/jacoco/`.
+## Armadilhas Conhecidas e Manutenção
+- **PowerShell:** `-Dpropriedade.com.ponto=valor` sem aspas quebra o parse do Maven. Use aspas.
+- **JDK 25:** Se `mvn` falhar com `release version 25 not supported`, aponte `JAVA_HOME` para o JDK 25 (ver `.sdkmanrc`).
+- **Logs grandes:** Use `-Dmaven.test.redirectTestOutputToFile=true`; logs completos ficam em `target/surefire-reports/*-output.txt`.
+- **WireMock / GreenMail:** WireMock usa porta `9090` e GreenMail abre portas de teste; evite executar suites que disputem os mesmos recursos simultaneamente.
+- **ArchUnit:** `ArchitectureTest` está registrado em `UnitTests`. Use versão compatível com Java 25 (`1.4.1` ou superior).
+- **Golden Example:** `OrderProcessorUseCaseImpl` e `OrderProcessorUseCaseImplTest`.
+- **Exceções e lambdas:** Use `catch (Exception _)` (`java:S7467`) e method references (`java:S1612`).
+- **Manutenção:** Se alterar comandos, estrutura de módulos, instructions ou convenções, atualize este `AGENTS.md` no mesmo PR.
