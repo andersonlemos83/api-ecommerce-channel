@@ -8,9 +8,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -20,7 +19,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 @SuppressWarnings("java:S5786") // Public required for JUnit test suite
-@ExtendWith(SpringExtension.class)
+@ExtendWith(MockitoExtension.class)
 public class CustomerInvoiceSenderServiceImplTest {
 
     private static final String EMAIL_BODY_EXPECTED = """
@@ -58,7 +57,6 @@ public class CustomerInvoiceSenderServiceImplTest {
             </html>
             """;
 
-    @InjectMocks
     private CustomerInvoiceSenderServiceImpl customerInvoiceSenderService;
 
     @Mock

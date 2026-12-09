@@ -1,30 +1,32 @@
 package br.com.alc.ecommerce.channel.infrastructure.helper.manager.impl;
 
 import br.com.alc.ecommerce.channel.infrastructure.helper.manager.RabbitMqManager;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-import lombok.AllArgsConstructor;
+import br.com.alc.ecommerce.channel.infrastructure.helper.util.ObjectMapperHelper;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
+import org.aopalliance.intercept.MethodInterceptor;
+import org.awaitility.Awaitility;
 import org.springframework.amqp.UncategorizedAmqpException;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageBuilder;
+import org.springframework.amqp.core.MessageListenerContainer;
 import org.springframework.amqp.core.MessageProperties;
 import org.springframework.amqp.rabbit.core.RabbitAdmin;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
-import org.springframework.amqp.rabbit.listener.MessageListenerContainer;
 import org.springframework.amqp.rabbit.listener.RabbitListenerEndpointRegistry;
 import org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
-import java.util.TimeZone;
-import java.util.concurrent.TimeUnit;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 
-import static com.fasterxml.jackson.databind.DeserializationFeature.*;
-import static com.fasterxml.jackson.databind.SerializationFeature.WRITE_DATES_AS_TIMESTAMPS;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
@@ -33,32 +35,36 @@ import static org.springframework.amqp.core.MessageProperties.CONTENT_TYPE_JSON;
 
 @Log4j2
 @Component
-@AllArgsConstructor
-@SuppressWarnings("squid:S2925") // "Thread.sleep" should not be used in tests
+@RequiredArgsConstructor
 public class RabbitMqManagerImpl implements RabbitMqManager {
-
-    private static final ObjectMapper objectMapper = new ObjectMapper();
-
-    static {
-        objectMapper.setTimeZone(TimeZone.getDefault());
-        objectMapper.disable(WRITE_DATES_AS_TIMESTAMPS);
-        objectMapper.disable(ACCEPT_FLOAT_AS_INT);
-        objectMapper.disable(FAIL_ON_UNKNOWN_PROPERTIES);
-        objectMapper.disable(FAIL_ON_MISSING_CREATOR_PROPERTIES);
-        objectMapper.enable(ACCEPT_EMPTY_STRING_AS_NULL_OBJECT);
-        objectMapper.registerModule(new JavaTimeModule());
-    }
 
     private final RabbitListenerEndpointRegistry rabbitListenerEndpointRegistry;
     private final RabbitAdmin rabbitAdmin;
     private final RabbitTemplate rabbitTemplate;
+
+    private final Set<SimpleMessageListenerContainer> instrumentedContainers = ConcurrentHashMap.newKeySet();
+    private final AtomicInteger inFlightCount = new AtomicInteger(0);
+    private final AtomicLong completedCount = new AtomicLong(0);
+
+    private final MethodInterceptor listenerAdvice = invocation -> {
+        inFlightCount.incrementAndGet();
+        try {
+            return invocation.proceed();
+        } finally {
+            inFlightCount.decrementAndGet();
+            completedCount.incrementAndGet();
+        }
+    };
 
     public void disableAllListeners() {
         rabbitListenerEndpointRegistry.getListenerContainers().forEach(MessageListenerContainer::stop);
     }
 
     public void enableAllListeners() {
-        rabbitListenerEndpointRegistry.getListenerContainers().forEach(MessageListenerContainer::start);
+        rabbitListenerEndpointRegistry.getListenerContainers()
+                .stream()
+                .map(SimpleMessageListenerContainer.class::cast)
+                .forEach(this::instrumentAndStart);
     }
 
     public void disableListener(final String queueName) {
@@ -74,7 +80,17 @@ public class RabbitMqManagerImpl implements RabbitMqManager {
                 .stream()
                 .map(SimpleMessageListenerContainer.class::cast)
                 .filter(listener -> asList(listener.getQueueNames()).contains(queueName))
-                .forEach(MessageListenerContainer::start);
+                .forEach(this::instrumentAndStart);
+    }
+
+    private void instrumentAndStart(SimpleMessageListenerContainer listener) {
+        if (instrumentedContainers.add(listener)) {
+            if (listener.isRunning()) {
+                listener.stop();
+            }
+            listener.setAdviceChain(listenerAdvice);
+        }
+        listener.start();
     }
 
     public void clearQueues(final List<String> queueNames) {
@@ -95,8 +111,7 @@ public class RabbitMqManagerImpl implements RabbitMqManager {
             List<Message> mensagens = new ArrayList<>();
             Integer messageCount = getMessageCount(queueName);
             for (int i = 0; i < messageCount; i++) {
-                TimeUnit.MILLISECONDS.sleep(10);
-                Message message = rabbitTemplate.receive(queueName);
+                Message message = rabbitTemplate.receive(queueName, 200L);
                 if (message != null) {
                     mensagens.add(message);
                 }
@@ -105,35 +120,55 @@ public class RabbitMqManagerImpl implements RabbitMqManager {
                     .map(gerarJsonMessageFunction())
                     .sorted(naturalOrder())
                     .toList();
-        } catch (InterruptedException | IllegalArgumentException | UncategorizedAmqpException exception) {
-            log.error("Error getMessages: " + exception.getMessage());
+        } catch (IllegalArgumentException | UncategorizedAmqpException exception) {
+            log.error("Error getMessages: {}", exception.getMessage());
             return emptyList();
         }
     }
 
     public void sendMessage(String exchange, String queue, Object request) {
         try {
-            final String content = objectMapper.writeValueAsString(request);
+            final long completedBefore = completedCount.get();
+            final String content = ObjectMapperHelper.getInstance().writeValueAsString(request);
             log.info("---> Sending to queue {}.{} - {}", exchange, queue, content);
             final Message message = MessageBuilder.withBody(content.getBytes(UTF_8)).setContentType(CONTENT_TYPE_JSON).build();
-            rabbitTemplate.convertSendAndReceive(exchange, queue, message);
+            rabbitTemplate.convertAndSend(exchange, queue, message);
+            awaitListenerCompletion(queue, completedBefore);
         } catch (final Exception exception) {
-            log.error("Error sendMessage: " + exception.getMessage(), exception);
+            log.error("Error sendMessage: {}", exception.getMessage(), exception);
         }
     }
 
     public void sendMessage(String queue, Object request) {
         try {
-            final String content = objectMapper.writeValueAsString(request);
+            final long completedBefore = completedCount.get();
+            final String content = ObjectMapperHelper.getInstance().writeValueAsString(request);
             log.info("---> Sending to queue {} - {}", queue, content);
             final Message message = MessageBuilder
                     .withBody(content.getBytes(UTF_8))
                     .setContentType(MessageProperties.CONTENT_TYPE_JSON)
                     .build();
-            rabbitTemplate.convertSendAndReceive(queue, message);
+            rabbitTemplate.convertAndSend(queue, message);
+            awaitListenerCompletion(queue, completedBefore);
         } catch (final Exception exception) {
-            log.error("Error sendMessage: " + exception.getMessage(), exception);
+            log.error("Error sendMessage: {}", exception.getMessage(), exception);
         }
+    }
+
+    private void awaitListenerCompletion(String queueName, long completedBefore) {
+        boolean hasRunningListener = rabbitListenerEndpointRegistry.getListenerContainers()
+                .stream()
+                .map(SimpleMessageListenerContainer.class::cast)
+                .anyMatch(listener -> listener.isRunning() && asList(listener.getQueueNames()).contains(queueName));
+        if (!hasRunningListener) {
+            return;
+        }
+        Awaitility.await()
+                .atMost(Duration.ofSeconds(30))
+                .pollInterval(Duration.ofMillis(50))
+                .until(() -> completedCount.get() > completedBefore
+                        && inFlightCount.get() == 0
+                        && getMessageCount(queueName) == 0);
     }
 
     public Properties getQueueConfigurations(String queueName) {
@@ -145,7 +180,11 @@ public class RabbitMqManagerImpl implements RabbitMqManager {
     }
 
     public Integer getMessageCount(String queueName) {
-        return (Integer) rabbitAdmin.getQueueProperties(queueName).get("QUEUE_MESSAGE_COUNT");
+        Properties properties = rabbitAdmin.getQueueProperties(queueName);
+        if (properties == null || properties.get("QUEUE_MESSAGE_COUNT") == null) {
+            return 0;
+        }
+        return ((Number) properties.get("QUEUE_MESSAGE_COUNT")).intValue();
     }
 
     private Function<Message, String> gerarJsonMessageFunction() {

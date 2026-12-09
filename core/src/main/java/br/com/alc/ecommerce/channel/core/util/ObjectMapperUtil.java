@@ -1,30 +1,36 @@
 package br.com.alc.ecommerce.channel.core.util;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import lombok.extern.log4j.Log4j2;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.SerializationFeature;
+import tools.jackson.databind.cfg.DateTimeFeature;
+import tools.jackson.databind.cfg.EnumFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.TimeZone;
 
-import static com.fasterxml.jackson.databind.DeserializationFeature.*;
-import static com.fasterxml.jackson.databind.SerializationFeature.WRITE_DATES_AS_TIMESTAMPS;
+import static tools.jackson.databind.DeserializationFeature.*;
 
 @Log4j2
 public final class ObjectMapperUtil {
 
-    private static final ObjectMapper objectMapper = new ObjectMapper();
+    private static final TypeReference<Map<String, Object>> MAP_TYPE_REFERENCE = new TypeReference<>() {
+    };
 
-    static {
-        objectMapper.setTimeZone(TimeZone.getDefault());
-        objectMapper.disable(WRITE_DATES_AS_TIMESTAMPS);
-        objectMapper.disable(ACCEPT_FLOAT_AS_INT);
-        objectMapper.disable(FAIL_ON_UNKNOWN_PROPERTIES);
-        objectMapper.disable(FAIL_ON_MISSING_CREATOR_PROPERTIES);
-        objectMapper.enable(ACCEPT_EMPTY_STRING_AS_NULL_OBJECT);
-        objectMapper.registerModule(new JavaTimeModule());
-    }
+    private static final JsonMapper objectMapper = JsonMapper.builder()
+            .defaultTimeZone(TimeZone.getDefault())
+            .disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS)
+            .disable(EnumFeature.READ_ENUMS_USING_TO_STRING)
+            .disable(EnumFeature.WRITE_ENUMS_USING_TO_STRING)
+            .disable(ACCEPT_FLOAT_AS_INT)
+            .disable(FAIL_ON_UNKNOWN_PROPERTIES)
+            .disable(FAIL_ON_MISSING_CREATOR_PROPERTIES)
+            .enable(ACCEPT_EMPTY_STRING_AS_NULL_OBJECT)
+            .enable(SerializationFeature.FAIL_ON_EMPTY_BEANS)
+            .build();
 
     private ObjectMapperUtil() {
     }
@@ -44,7 +50,7 @@ public final class ObjectMapperUtil {
 
     public static Map<String, Object> generateMap(String json) {
         try {
-            return ObjectMapperUtil.getInstance().readValue(json, Map.class);
+            return getInstance().readValue(json, MAP_TYPE_REFERENCE);
         } catch (Exception exception) {
             log.error(exception.getMessage(), exception);
             return new HashMap<>();

@@ -3,7 +3,7 @@ package br.com.alc.ecommerce.channel.core.util;
 import br.com.alc.ecommerce.channel.core.domain.bot.OrderBotRequest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -11,7 +11,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @SuppressWarnings("java:S5786") // Public required for JUnit test suite
-@ExtendWith(SpringExtension.class)
+@ExtendWith(MockitoExtension.class)
 public class ObjectMapperUtilTest {
 
     @Test

@@ -8,15 +8,17 @@ import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import jakarta.mail.internet.MimeMultipart;
 import lombok.AllArgsConstructor;
+import org.awaitility.Awaitility;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.Duration;
 import java.util.*;
 
 import static jakarta.mail.Part.ATTACHMENT;
 import static java.util.Comparator.naturalOrder;
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @Component
 @AllArgsConstructor
@@ -24,17 +26,18 @@ public class EmailVerifier {
 
     private final GreenMail greenMail;
 
-    public void verify(List<EmailDataTable> expecteds) throws Exception {
-        List<MimeMessage> returneds = Arrays.stream(greenMail.getReceivedMessages()).toList();
+    public void verify(List<EmailDataTable> expecteds) {
+        Awaitility.await()
+                .atMost(Duration.ofSeconds(15))
+                .pollInterval(Duration.ofMillis(100))
+                .untilAsserted(() -> {
+                    List<MimeMessage> returneds = Arrays.stream(greenMail.getReceivedMessages()).toList();
+                    assertEquals(expecteds.size(), returneds.size(), "Should return the expected number of e-mails.");
 
-        assertEquals("Should return the expected number of e-mails.", expecteds.size(), returneds.size());
-
-        for (int i = 0; i < expecteds.size(); i++) {
-            EmailDataTable expected = expecteds.get(i);
-            MimeMessage returned = returneds.get(i);
-
-            verify(expected, returned);
-        }
+                    for (int i = 0; i < expecteds.size(); i++) {
+                        verify(expecteds.get(i), returneds.get(i));
+                    }
+                });
     }
 
     private void verify(EmailDataTable expected, MimeMessage returned) throws MessagingException, IOException {
@@ -84,8 +87,8 @@ public class EmailVerifier {
             if (bodyPart.isMimeType("text/html")) {
                 result.append(bodyPart.getContent().toString());
             }
-            if (bodyPart.getContent() instanceof MimeMultipart) {
-                result.append(generateText((MimeMultipart) bodyPart.getContent()));
+            if (bodyPart.getContent() instanceof MimeMultipart nestedMultipart) {
+                result.append(generateText(nestedMultipart));
             }
         }
         return result.toString()

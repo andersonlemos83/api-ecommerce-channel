@@ -1,31 +1,21 @@
 package br.com.alc.ecommerce.channel.infrastructure.configuration;
 
+import io.github.resilience4j.retry.Retry;
+import io.github.resilience4j.retry.RetryConfig;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.retry.backoff.FixedBackOffPolicy;
-import org.springframework.retry.policy.SimpleRetryPolicy;
-import org.springframework.retry.support.RetryTemplate;
+
+import java.time.Duration;
 
 @Configuration
 public class RetryConfiguration {
 
     @Bean
-    public RetryTemplate retryTemplate() {
-        RetryTemplate retryTemplate = new RetryTemplate();
-        retryTemplate.setBackOffPolicy(gerarFixedBackOffPolicy());
-        retryTemplate.setRetryPolicy(gerarSimpleRetryPolicy());
-        return retryTemplate;
-    }
-
-    private FixedBackOffPolicy gerarFixedBackOffPolicy() {
-        FixedBackOffPolicy fixedBackOffPolicy = new FixedBackOffPolicy();
-        fixedBackOffPolicy.setBackOffPeriod(1000L);
-        return fixedBackOffPolicy;
-    }
-
-    private SimpleRetryPolicy gerarSimpleRetryPolicy() {
-        SimpleRetryPolicy simpleRetryPolicy = new SimpleRetryPolicy();
-        simpleRetryPolicy.setMaxAttempts(3);
-        return simpleRetryPolicy;
+    public Retry retry() {
+        var config = RetryConfig.custom()
+                .maxAttempts(3)
+                .waitDuration(Duration.ofMillis(1000L))
+                .build();
+        return Retry.of("default", config);
     }
 }

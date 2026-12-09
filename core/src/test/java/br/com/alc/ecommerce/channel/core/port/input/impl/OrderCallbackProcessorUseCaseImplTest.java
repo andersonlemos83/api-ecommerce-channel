@@ -12,17 +12,19 @@ import org.instancio.Instancio;
 import org.instancio.Select;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.*;
 
 @SuppressWarnings("java:S5786") // Public required for JUnit test suite
-@ExtendWith(SpringExtension.class)
+@ExtendWith(MockitoExtension.class)
 public class OrderCallbackProcessorUseCaseImplTest {
 
     @InjectMocks
@@ -52,7 +54,9 @@ public class OrderCallbackProcessorUseCaseImplTest {
 
         orderCallbackProcessorUseCase.execute(orderCallbackRequest);
 
-        verify(orderInserterOutPortMock, times(1)).execute(orderExpected);
+        ArgumentCaptor<Order> orderCaptor = ArgumentCaptor.forClass(Order.class);
+        verify(orderInserterOutPortMock, times(1)).execute(orderCaptor.capture());
+        assertEquals(orderExpected, orderCaptor.getValue());
         verify(customerInvoiceSenderServiceMock, times(1)).execute(orderExpected);
     }
 
@@ -68,7 +72,9 @@ public class OrderCallbackProcessorUseCaseImplTest {
 
         orderCallbackProcessorUseCase.execute(orderCallbackRequest);
 
-        verify(orderInserterOutPortMock, times(1)).execute(orderExpected);
+        ArgumentCaptor<Order> orderCaptor = ArgumentCaptor.forClass(Order.class);
+        verify(orderInserterOutPortMock, times(1)).execute(orderCaptor.capture());
+        assertEquals(orderExpected, orderCaptor.getValue());
         verifyNoInteractions(customerInvoiceSenderServiceMock);
     }
 

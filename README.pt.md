@@ -19,7 +19,7 @@ Este é um projeto fictício criado exclusivamente para estudo e validação de 
 Os principais conceitos e tecnologias que desejo validar incluem:
 
 - **Arquitetura**: Arquitetura Limpa e Arquitetura Hexagonal
-- **Framework**: Spring Boot 3.4.3 (Webflux, Netty, Data Mongodb Reactive e Mail)
+- **Framework**: Spring Boot 4.2.0 (Webflux, Netty, Data Mongodb Reactive e Mail)
 - **Testes de Aceitação**: Cucumber, WireMock, Greenmail e Testcontainers
 - **Banco de Dados**: MongoDB
 - **Cache e Tolerância a Falhas**: Redis e Resilience4j
@@ -36,14 +36,14 @@ Os principais conceitos e tecnologias que desejo validar incluem:
 
 ## Principais Tecnologias e Ferramentas Utilizadas
 
-- **Linguagem**: Java 21 LTS, Gherkin (para BDD com Cucumber)
-- **Framework**: Spring Boot 3.4.3 (Webflux, Netty, Data Mongodb Reactive, AMQP, Mail, Data Redis, Validation, Actuator, entre outros)
+- **Linguagem**: Java 25 LTS, Gherkin (para BDD com Cucumber)
+- **Framework**: Spring Boot 4.2.0 (Webflux, Netty, Data Mongodb Reactive, AMQP, Mail, Data Redis, Validation, Actuator, entre outros)
 - **Mensageria e Processamento Assíncrono**: RabbitMQ
 - **Testes de Unidade e Aceitação**: JUnit 5, Mockito, Cucumber, WireMock, Greenmail, Testcontainers e Instancio
 - **Banco de Dados**: MongoDB
 - **Cache e Tolerância a Falhas**: Redis e Resilience4j
 - **Documentação da API**: Swagger/OpenAPI
-- **Comunicação entre Serviços**: OpenFeign
+- **Comunicação entre Serviços**: Spring `@HttpExchange` + `RestClient`
 - **Containerização**: Docker
 - **Logging e Monitoramento**: Log4j2 e Spring Boot Actuator
 - **Gerenciamento de Dependências**: Maven
@@ -133,7 +133,7 @@ O projeto Ecommerce Channel foi desenvolvido seguindo os princípios da arquitet
 
 ## Requisitos
 
-- Java JDK 21
+- Java JDK 25
 - Maven 3.6.2 ou superior
 - Docker (Necessário para o Testcontainer e para subir a aplicação localmente)
 

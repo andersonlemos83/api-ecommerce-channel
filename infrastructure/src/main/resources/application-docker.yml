@@ -24,14 +24,6 @@ spring:
   mail:
     host: ${MAIL_HOST}
     port: ${MAIL_PORT}
-  cloud:
-    openfeign:
-      client:
-        config:
-          default:
-            connectTimeout: 15000
-            readTimeout: 15000
-            loggerLevel: BASIC # NONE, BASIC, HEADERS, FULL
 
 server:
   port: 8080

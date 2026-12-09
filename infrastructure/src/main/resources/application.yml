@@ -11,6 +11,9 @@ logging:
 spring:
   application:
     name: api-ecommerce-channel
+  threads:
+    virtual:
+      enabled: true
   messages:
     basename: i18n/messages
   jmx:
@@ -64,16 +67,6 @@ spring:
   web:
     locale: pt_BR
     locale-resolver: accept_header
-  cloud:
-    openfeign:
-      circuitbreaker:
-        enabled: true
-      client:
-        config:
-          default:
-            connectTimeout: 15000
-            readTimeout: 15000
-            loggerLevel: BASIC # NONE, BASIC, HEADERS, FULL
 
 server:
   compression:
@@ -96,7 +89,7 @@ springdoc:
 resilience4j:
   circuitbreaker:
     instances:
-      api-ecommerce-checkout_authorizeSale:
+      ecommerce-checkout-circuitbreaker:
         slidingWindowType: TIME_BASED
         slidingWindowSize: 60
         minimumNumberOfCalls: 10

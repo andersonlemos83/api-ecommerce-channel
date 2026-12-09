@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.when;
 
 @SuppressWarnings("java:S5786") // Public required for JUnit test suite
-@ExtendWith(SpringExtension.class)
+@ExtendWith(MockitoExtension.class)
 public class OrderGeneratorServiceImplTest {
 
     @InjectMocks
@@ -38,7 +38,7 @@ public class OrderGeneratorServiceImplTest {
         LocalDateTime nowExpected = buildNow();
         when(watchServiceMock.nowLocalDateTime()).thenReturn(nowExpected);
 
-        for (int i = 0; i < 10; i++) {
+        for (int i = 0; i < 100; i++) {
             OrderRequest orderRequest = orderGeneratorService.execute(orderGeneratorRequest, addressResponse);
             assertOrderRequest(orderRequest, orderGeneratorRequest, addressResponse, nowExpected);
         }

@@ -12,14 +12,12 @@ import org.apache.commons.lang3.StringUtils;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.random.RandomGenerator;
 
-import static br.com.alc.ecommerce.channel.core.domain.order.DocumentType.CPF;
-import static br.com.alc.ecommerce.channel.core.domain.order.PaymentMethod.*;
 import static br.com.alc.ecommerce.channel.core.util.ObjectMapperUtil.generateJson;
 import static java.math.BigDecimal.ZERO;
 import static java.math.RoundingMode.HALF_EVEN;
@@ -30,6 +28,10 @@ import static java.util.Collections.emptyList;
 public final class OrderGeneratorServiceImpl implements OrderGeneratorService {
 
     private static final RandomGenerator RANDOM_GENERATOR = RandomGenerator.of("SplittableRandom");
+    private static final Faker FAKER = new Faker();
+    private static final List<String> CHANNELS = List.of("WEB", "APP", "STR", "SLF");
+    private static final DocumentType[] DOCUMENT_TYPES = DocumentType.values();
+    private static final PaymentMethod[] PAYMENT_METHODS = PaymentMethod.values();
 
     private final WatchService watchService;
 
@@ -37,7 +39,7 @@ public final class OrderGeneratorServiceImpl implements OrderGeneratorService {
     public OrderRequest execute(OrderGeneratorRequest orderGeneratorRequest, AddressResponse addressResponse) {
         log.info("Incoming into OrderGeneratorServiceImpl: {} - {}", generateJson(orderGeneratorRequest), generateJson(addressResponse));
         List<ShoppingCartItem> items = buildRandomItems();
-        BigDecimal totalItemValue = getTotalItemValue(items);
+        BigDecimal totalItemValue = sumValues(items, ShoppingCartItem::generateTotalItemValue);
         BigDecimal freightValue = buildRandomFreightValue(totalItemValue);
         BigDecimal totalValue = buildTotalValue(totalItemValue, freightValue);
         OrderRequest orderRequest = OrderRequest.builder()
@@ -57,7 +59,7 @@ public final class OrderGeneratorServiceImpl implements OrderGeneratorService {
     }
 
     private List<ShoppingCartItem> buildRandomItems() {
-        return new Faker().collection(this::buildRandomItem).len(1, 10).generate();
+        return FAKER.collection(this::buildRandomItem).len(1, 10).generate();
     }
 
     private ShoppingCartItem buildRandomItem() {
@@ -82,11 +84,11 @@ public final class OrderGeneratorServiceImpl implements OrderGeneratorService {
         return BigDecimal.valueOf(randomValue).setScale(2, HALF_EVEN);
     }
 
-    private BigDecimal getTotalItemValue(List<ShoppingCartItem> items) {
+    private <T> BigDecimal sumValues(List<T> items, Function<T, BigDecimal> mapper) {
         return Optional.ofNullable(items)
                 .orElse(emptyList())
                 .stream()
-                .map(ShoppingCartItem::generateTotalItemValue)
+                .map(mapper)
                 .reduce(ZERO, BigDecimal::add);
     }
 
@@ -99,19 +101,20 @@ public final class OrderGeneratorServiceImpl implements OrderGeneratorService {
     }
 
     private String buildRandomChannelCode() {
-        List<String> channels = Arrays.asList("WEB", "APP", "STR", "SLF");
-        int randomIndex = RANDOM_GENERATOR.nextInt(channels.size());
-        return channels.get(randomIndex);
+        return CHANNELS.get(RANDOM_GENERATOR.nextInt(CHANNELS.size()));
     }
 
     private String buildRandomCompanyCode() {
-        int randomCompanyCode = RANDOM_GENERATOR.nextInt(999);
-        return StringUtils.leftPad(String.valueOf(randomCompanyCode), 3, '0');
+        return buildRandomPaddedCode();
     }
 
     private String buildRandomStoreCode() {
-        int randomStoreCode = RANDOM_GENERATOR.nextInt(999);
-        return StringUtils.leftPad(String.valueOf(randomStoreCode), 3, '0');
+        return buildRandomPaddedCode();
+    }
+
+    private String buildRandomPaddedCode() {
+        int randomCode = RANDOM_GENERATOR.nextInt(999);
+        return StringUtils.leftPad(String.valueOf(randomCode), 3, '0');
     }
 
     private Integer buildRandomPos() {
@@ -139,28 +142,25 @@ public final class OrderGeneratorServiceImpl implements OrderGeneratorService {
     }
 
     private DocumentType buildRandomDocumentType() {
-        List<DocumentType> documents = Arrays.stream(DocumentType.values()).toList();
-        int randomIndex = RANDOM_GENERATOR.nextInt(documents.size());
-        return documents.get(randomIndex);
+        return pickRandom(DOCUMENT_TYPES);
     }
 
     private String buildRandomName(DocumentType documentType) {
-        return Optional.ofNullable(documentType)
-                .filter(CPF::equals)
-                .map(d -> new Faker().name().fullName())
-                .orElse(new Faker().company().name());
+        return switch (documentType) {
+            case CPF -> FAKER.name().fullName();
+            case CNPJ -> FAKER.company().name();
+        };
     }
 
     private String buildRandomDocument(DocumentType documentType) {
-        return Optional.ofNullable(documentType)
-                .filter(CPF::equals)
-                .map(d -> new Faker().cpf().valid())
-                .orElse(new Faker().cnpj().valid());
+        return switch (documentType) {
+            case CPF -> FAKER.cpf().valid();
+            case CNPJ -> FAKER.cnpj().valid();
+        };
     }
 
     private String buildRandomAddressNumber() {
-        int addressNumber = RANDOM_GENERATOR.nextInt(999);
-        return String.valueOf(addressNumber);
+        return buildRandomNumericString(999);
     }
 
     private String buildRandomPhone(String ddd) {
@@ -191,35 +191,40 @@ public final class OrderGeneratorServiceImpl implements OrderGeneratorService {
                 .pixKey(buildRandomPixKey(paymentMethod))
                 .value(totalValue)
                 .build();
-        return Arrays.asList(payment);
+        return List.of(payment);
     }
 
     private PaymentMethod buildRandomPaymentMethod() {
-        List<PaymentMethod> methods = Arrays.stream(PaymentMethod.values()).toList();
-        int randomIndex = RANDOM_GENERATOR.nextInt(methods.size());
-        return methods.get(randomIndex);
+        return pickRandom(PAYMENT_METHODS);
     }
 
     private String buildRandomAuthorizationCode() {
-        int randomAuthorizationCode = RANDOM_GENERATOR.nextInt(999999);
-        return String.valueOf(randomAuthorizationCode);
+        return buildRandomNumericString(999999);
+    }
+
+    private <T> T pickRandom(T[] values) {
+        return values[RANDOM_GENERATOR.nextInt(values.length)];
+    }
+
+    private String buildRandomNumericString(int bound) {
+        return String.valueOf(RANDOM_GENERATOR.nextInt(bound));
     }
 
     private String buildRandomCardNumber(PaymentMethod paymentMethod) {
-        return Optional.ofNullable(paymentMethod)
-                .filter(p -> CREDIT.equals(p) || DEBIT.equals(p))
-                .map(p -> {
-                    int randomPrefix = RANDOM_GENERATOR.nextInt(10000000, 99999999);
-                    int randomSufix = RANDOM_GENERATOR.nextInt(10000000, 99999999);
-                    return "" + randomPrefix + randomSufix;
-                })
-                .orElse(null);
+        return switch (paymentMethod) {
+            case CREDIT, DEBIT -> {
+                int randomPrefix = RANDOM_GENERATOR.nextInt(10000000, 99999999);
+                int randomSuffix = RANDOM_GENERATOR.nextInt(10000000, 99999999);
+                yield "" + randomPrefix + randomSuffix;
+            }
+            case CASH, PIX -> null;
+        };
     }
 
     private String buildRandomPixKey(PaymentMethod paymentMethod) {
-        return Optional.ofNullable(paymentMethod)
-                .filter(PIX::equals)
-                .map(p -> UUID.randomUUID().toString())
-                .orElse(null);
+        return switch (paymentMethod) {
+            case PIX -> UUID.randomUUID().toString();
+            case CREDIT, DEBIT, CASH -> null;
+        };
     }
 }

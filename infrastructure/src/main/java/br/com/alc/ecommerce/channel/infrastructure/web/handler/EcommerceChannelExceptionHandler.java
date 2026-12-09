@@ -31,13 +31,8 @@ public class EcommerceChannelExceptionHandler {
                 .map(this::buildBadRequestResponseEntity);
     }
 
-    @ExceptionHandler(OrderNotFoundException.class)
-    public Mono<ResponseEntity<ErrorResponseDto>> handleOrderNotFoundException(OrderNotFoundException exception) {
-        return handeBusinessException(exception);
-    }
-
-    @ExceptionHandler(PeriodInvalidException.class)
-    public Mono<ResponseEntity<ErrorResponseDto>> handlePeriodInvalidException(PeriodInvalidException exception) {
+    @ExceptionHandler({OrderNotFoundException.class, PeriodInvalidException.class})
+    public Mono<ResponseEntity<ErrorResponseDto>> handleBusinessException(RuntimeException exception) {
         return handeBusinessException(exception);
     }
 

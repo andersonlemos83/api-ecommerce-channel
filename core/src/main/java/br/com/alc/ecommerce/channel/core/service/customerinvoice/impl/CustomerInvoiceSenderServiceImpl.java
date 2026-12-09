@@ -4,14 +4,13 @@ import br.com.alc.ecommerce.channel.core.domain.customerinvoice.CustomerInvoiceR
 import br.com.alc.ecommerce.channel.core.domain.order.Order;
 import br.com.alc.ecommerce.channel.core.port.output.CustomerInvoiceSenderOutPort;
 import br.com.alc.ecommerce.channel.core.service.customerinvoice.CustomerInvoiceSenderService;
+import br.com.alc.ecommerce.channel.core.util.DateUtil;
 import lombok.AllArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 
 import java.math.BigDecimal;
 import java.text.MessageFormat;
 import java.text.NumberFormat;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -19,11 +18,10 @@ import static br.com.alc.ecommerce.channel.core.util.ObjectMapperUtil.generateJs
 
 @Log4j2
 @AllArgsConstructor
-public class CustomerInvoiceSenderServiceImpl implements CustomerInvoiceSenderService {
+public final class CustomerInvoiceSenderServiceImpl implements CustomerInvoiceSenderService {
 
     private static final String EMAIL_SUBJECT = "Email de Nota Fiscal - E-Commerce Digital Fictício Ltda";
-    private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
-    private static final NumberFormat REAL_FORMATTER = NumberFormat.getInstance(Locale.of("pt", "BR"));
+    private static final Locale PT_BR_LOCALE = Locale.of("pt", "BR");
     private static final String EMAIL_BODY_TEMPLATE = """
             <!DOCTYPE html>
             <html lang="pt-BR">
@@ -83,20 +81,14 @@ public class CustomerInvoiceSenderServiceImpl implements CustomerInvoiceSenderSe
 
     private String buildEmailBody(Order order) {
         return EMAIL_BODY_TEMPLATE.replace("{total_value}", formatTotalValue(order.fetchTotalValue()))
-                .replace("{issuance_date}", formatIssuanceDate(order.getIssuanceDate()))
+                .replace("{issuance_date}", DateUtil.formatBrDateTime(order.getIssuanceDate()))
                 .replace("{invoice_number}", order.getInvoiceNumber())
                 .replace("{invoice_key}", order.getInvoiceKey());
     }
 
     private String formatTotalValue(BigDecimal totalValue) {
         return Optional.ofNullable(totalValue)
-                .map(REAL_FORMATTER::format)
-                .orElse(null);
-    }
-
-    private String formatIssuanceDate(LocalDateTime issuanceDate) {
-        return Optional.ofNullable(issuanceDate)
-                .map(date -> date.format(DATE_FORMATTER))
+                .map(value -> NumberFormat.getInstance(PT_BR_LOCALE).format(value))
                 .orElse(null);
     }
 

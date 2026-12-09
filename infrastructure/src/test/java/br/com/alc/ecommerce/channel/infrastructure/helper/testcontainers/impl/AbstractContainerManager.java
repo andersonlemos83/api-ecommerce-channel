@@ -12,13 +12,13 @@ import java.util.concurrent.TimeUnit;
 @SuppressWarnings("squid:S2925") // "Thread.sleep" should not be used in tests
 public abstract class AbstractContainerManager implements ContainerManager {
 
-    private final GenericContainer container;
+    private final GenericContainer<?> container;
 
-    public AbstractContainerManager() {
-        this.container = createContainer();
+    protected AbstractContainerManager() {
+        this.container = createContainer().withReuse(true);
     }
 
-    protected abstract GenericContainer createContainer();
+    protected abstract GenericContainer<?> createContainer();
 
     protected abstract String createContainerName();
 
@@ -33,6 +33,7 @@ public abstract class AbstractContainerManager implements ContainerManager {
             } catch (Exception exception) {
                 log.error("Error starting the {}: {}", createContainerName(), exception.getMessage(), exception);
                 stop();
+                throw new IllegalStateException("Could not start the " + createContainerName() + " container", exception);
             }
         }
     }
@@ -60,7 +61,7 @@ public abstract class AbstractContainerManager implements ContainerManager {
         return getInstance().isRunning();
     }
 
-    protected GenericContainer getInstance() {
+    protected GenericContainer<?> getInstance() {
         return container;
     }
 

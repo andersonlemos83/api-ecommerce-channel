@@ -19,7 +19,7 @@ This is a fictional project exclusively created for studying and validating new 
 The main concepts and technologies I want to validate include:
 
 - **Architecture**: Clean Architecture and Hexagonal Architecture
-- **Framework**: Spring Boot 3.4.3 (Webflux, Netty, Data Mongodb Reactive, and Mail)
+- **Framework**: Spring Boot 4.2.0 (Webflux, Netty, Data Mongodb Reactive, and Mail)
 - **Acceptance Testing**: Cucumber, WireMock, Greenmail, and Testcontainers
 - **Database**: MongoDB
 - **Caching and Fault Tolerance**: Redis and Resilience4j
@@ -36,14 +36,14 @@ The main concepts and technologies I want to validate include:
 
 ## Main Technologies and Tools Used
 
-- **Language**: Java 21 LTS, Gherkin (for BDD with Cucumber)
-- **Framework**: Spring Boot 3.4.3 (Webflux, Netty, Data Mongodb Reactive, AMQP, Mail, Data Redis, Validation, Actuator, among others)
+- **Language**: Java 25 LTS, Gherkin (for BDD with Cucumber)
+- **Framework**: Spring Boot 4.2.0 (Webflux, Netty, Data Mongodb Reactive, AMQP, Mail, Data Redis, Validation, Actuator, among others)
 - **Messaging and Asynchronous Processing**: RabbitMQ
 - **Unit and Acceptance Testing**: JUnit 5, Mockito, Cucumber, WireMock, Greenmail, Testcontainers, and Instancio
 - **Database**: MongoDB
 - **Caching and Fault Tolerance**: Redis and Resilience4j
 - **API Documentation**: Swagger/OpenAPI
-- **Service Communication**: OpenFeign
+- **Service Communication**: Spring `@HttpExchange` + `RestClient`
 - **Containerization**: Docker
 - **Logging and Monitoring**: Log4j2 and Spring Boot Actuator
 - **Dependency Management**: Maven
@@ -133,7 +133,7 @@ The Ecommerce Channel project was developed following the principles of Clean Ar
 
 ## Requirements
 
-- Java JDK 21
+- Java JDK 25
 - Maven 3.6.2 or higher
 - Docker (Necessary for Testcontainer and to run the application locally)
 

@@ -6,6 +6,7 @@ import org.junit.platform.suite.api.SuiteDisplayName;
 
 @Suite
 @SelectClasses({
+        DateUtilTest.class,
         ObjectMapperUtilTest.class
 })
 @SuppressWarnings("squid:S2187")
