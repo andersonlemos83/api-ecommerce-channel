@@ -42,3 +42,36 @@ Antes de alterar código ou testes, consulte `docs/domain.md` e os guias relevan
 - Execute as verificações pertinentes e o build completo; informe comandos, falhas e bloqueios reais.
 - Inspecione os relatórios JaCoCo: o sucesso do Maven não comprova um percentual de cobertura.
 - Não exponha segredos, dados pessoais ou dados sensíveis de pagamento em logs ou fixtures.
+
+## Navegação e responsabilidades
+
+| Necessidade | Ponto de partida |
+|---|---|
+| Contratos HTTP | `infrastructure/.../web/controller/OrderController.java` |
+| Regras e estados | `docs/domain.md`, `core/.../domain/order/Order.java` e casos de uso |
+| Integração com checkout e ViaCEP | `infrastructure/.../client/` e `adapter/output/` |
+| Persistência de pedidos | `infrastructure/.../persistence/` e portas do core |
+| Cenários de sistema | `infrastructure/src/test/resources/features/` |
+| Testes rápidos e suites | `core/.../AllTests.java`, `UnitTests.java` e `scripts/` |
+
+## Critérios de entrega e cuidados
+
+- Preserve a fronteira `infrastructure → core`: Spring, MongoDB, RabbitMQ e clientes externos ficam na infraestrutura. A regra ArchUnit cobre Spring, JPA e o pacote infrastructure; ela não verifica todos os mecanismos possíveis.
+- Para comportamento observável, descreva o comportamento em aceitação e cubra detalhes de regras e colaborações em testes unitários. Confira que novas classes estão na hierarquia selecionada pelo Surefire.
+- Execute `mvn -U -B clean install "-Dmaven.test.redirectTestOutputToFile=true"` com JDK 25 e Docker para validar a mudança. Inspecione os relatórios JaCoCo de cada módulo; o POM gera relatórios e não impõe sozinho 100% por `jacoco:check`.
+- Não declare cobertura total por causa de um build verde; informe contadores, falhas e validações que não foram possíveis. Não desative testes para contornar problemas.
+- Confirme versões e efeitos no código: documentação pode ficar defasada. Nunca conclua que um controle de idempotência é atômico apenas por consultar um status.
+- Evite payloads integrais em logs, pois pedidos e callbacks podem conter dados pessoais e sensíveis. Há padrões legados que precisam de atenção; não os reproduza.
+
+## Comandos complementares
+
+```powershell
+# Testes e relatório do core
+mvn -B -pl core verify "-Dmaven.test.redirectTestOutputToFile=true"
+# Testes unitários de infraestrutura; pode exigir core instalado
+mvn -B -pl infrastructure test "-Dtest=UnitTests" "-Dmaven.test.redirectTestOutputToFile=true"
+# Aceitação isolada; requer Docker e dependências do reactor disponíveis
+mvn -B -pl infrastructure test "-Dtest=RunCucumberTest" "-Dmaven.test.redirectTestOutputToFile=true"
+```
+
+WireMock usa atualmente porta 9090; GreenMail também abre portas de teste. Evite executar simultaneamente suites que disputem os mesmos recursos. Relatórios de testes ficam em `target/surefire-reports/` e relatórios de cobertura em `target/site/jacoco/`.
