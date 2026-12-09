@@ -30,3 +30,15 @@ Guia operacional para agentes de IA que trabalham neste repositório.
 4. **JaCoCo e `-DargLine`:** Nunca passe `-DargLine=...` na CLI do Maven; isso sobrescreve `${surefireJacocoAgent}` e zera a cobertura.
 5. **Testcontainers & Awaitility:** Use portas dinâmicas (`@DynamicPropertySource`) e `Awaitility` em fluxos assíncronos. Nunca use `Thread.sleep` nem `setPortBindings`.
 6. **Segurança:** Nunca versione senhas literais em `.yml`; use variáveis de ambiente.
+
+## Documentação por escopo
+
+Antes de alterar código ou testes, consulte `docs/domain.md` e os guias relevantes em `.github/instructions/`: `architecture-and-code.instructions.md`, `unit-tests.instructions.md` e `acceptance-tests.instructions.md`. Consulte `docs/c4-architecture.md` para a visão geral.
+
+## Fluxo para agentes
+
+- Inspecione o estado do repositório e preserve alterações preexistentes; confirme detalhes no código e nos POMs.
+- Para comportamento observável, comece pela aceitação e evolua em ciclos pequenos de testes unitários.
+- Execute as verificações pertinentes e o build completo; informe comandos, falhas e bloqueios reais.
+- Inspecione os relatórios JaCoCo: o sucesso do Maven não comprova um percentual de cobertura.
+- Não exponha segredos, dados pessoais ou dados sensíveis de pagamento em logs ou fixtures.
