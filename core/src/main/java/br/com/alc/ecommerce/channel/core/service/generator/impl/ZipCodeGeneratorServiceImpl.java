@@ -14,7 +14,7 @@ public final class ZipCodeGeneratorServiceImpl implements ZipCodeGeneratorServic
 
     private static final RandomGenerator RANDOM_GENERATOR = RandomGenerator.of("SplittableRandom");
 
-    private static final String[] ZIP_CODES = new String[]{
+    private static final String[] ZIP_CODES = {
             "01001000", // Praça da Sé, São Paulo/SP
             "20040000", // Avenida Rio Branco, Rio de Janeiro/RJ
             "30130000", // Praça Sete de Setembro, Belo Horizonte/MG

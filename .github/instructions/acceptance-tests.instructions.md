@@ -1,103 +1,108 @@
 ---
-applyTo: "infrastructure/src/test/**,infrastructure/src/test/resources/**/*.feature"
+applyTo: "**/cucumber/**,**/testcontainers/**,**/helper/fixture/**,**/helper/manager/**,**/client/stub/**,**/*.feature"
 ---
-# Testes de aceitação — Cucumber, WebFlux e containers
 
-## Estrutura
+# Instruções — Testes de Aceitação (Cucumber + Spring Boot + Testcontainers)
 
-Escreva comportamentos observáveis em Gherkin português em `infrastructure/src/test/resources/features/`. Existem cenários para iniciar bot, gerar e processar pedidos, processar callback e consultar pedidos por número ou período. Reutilize steps, fixtures e verificadores existentes.
+Escopo exclusivo: testes de aceitação do módulo `infrastructure`.
 
-- `RunCucumberTest` é selecionado por `infrastructure/AllTests` após `BeforeTests` e `UnitTests`.
-- `SpringContextStepDefs` usa `@SpringBootTest` em porta aleatória, `WebTestClient`, perfil `test` e `@DynamicPropertySource`. Managers de MongoDB, RabbitMQ e Redis iniciam em paralelo e registram propriedades.
-- `EnvironmentConfigurator` limpa MongoDB, desabilita listeners, limpa as filas `order-generator-queue`, `order-queue` e `sale-callback-queue`, limpa Redis, reseta WireMock e remove e-mails do GreenMail antes dos cenários. Preserve o isolamento.
-- `feature/` executa ações; `stepdefs/` traduz Gherkin; `verifier/` verifica resultados; `client/stub/` configura integrações simuladas; `helper/` agrupa managers e fixtures.
-- O transformador de DataTables usa `ObjectMapperHelper`; o literal `<empty>` vira string vazia. Confira o comportamento antes de depender de valores vazios ou `null`.
+## 1. Arquitetura do Módulo
+O módulo `infrastructure` executa testes de aceitação ponta a ponta com containers reais e stubs HTTP/SMTP:
 
-## Catálogo de steps
+| Aspecto | Configuração no `infrastructure` |
+|---|---|
+| Banco / Manager | MongoDB (`MongoDbManager` / `ContainerManagerMongoDB`, replica set nativo) |
+| Mensageria / Manager | RabbitMQ (`RabbitMqManager` / `ContainerManagerRabbitMQ`) |
+| Cache / HTTP Stub | Redis (`RedisManager` / `ContainerManagerRedis`) + WireMock (`:9090`) |
+| E-mail / SMTP | GreenMail (`GreenMailConfig` / `EmailVerifier`) |
+| Filas | `order-generator-queue`, `order-queue`, `sale-callback-queue` |
 
-A grafia completa e os parâmetros estão nas anotações dos `*StepDefs`. Consulte-os antes de criar novos. Há steps para configurar relógio, documentos, bot, pedido, itens, pagamento e callback; simular respostas de `findByZipCode` e `authorize-sale`; iniciar o bot, processar geração, pedido e callback; e consultar por número ou período. Os verificadores cobrem documentos, respostas, mensagens, chamadas HTTP e e-mails.
+## 2. Anatomia do Pacote `cucumber/`
+Base: `infrastructure/src/test/java/br/com/alc/ecommerce/channel/infrastructure/cucumber/`
+- `RunCucumberTest`: Suite JUnit Platform (`@Suite`, `@IncludeEngines("cucumber")`, `cucumber.properties`).
+- `SpringContextStepDefs`: `@CucumberContextConfiguration`, `@SpringBootTest(webEnvironment = RANDOM_PORT)`, `@AutoConfigureWebTestClient`, `@ActiveProfiles("test")`.
+  - Inicia os containers em paralelo dentro de `@DynamicPropertySource static void containerProperties(DynamicPropertyRegistry)` e chama `registerProperties(registry)` em cada manager.
+  - Define `@DefaultParameterTransformer` / `@DefaultDataTableEntryTransformer` / `@DefaultDataTableCellTransformer` usando `ObjectMapperHelper.getInstance()` (Jackson 3: `tools.jackson.databind.*`).
+  - Converte a string literal `"<empty>"` para `""`; célula em branco vira `null`.
+  - `@Before` chama `super.initializeContext()`.
+- `stepdefs/StepDefs`: Classe base herdada por todos os `*StepDefs`. Mantém o estado do cenário em `protected static TransitionDataTable transitionDataTable` e injeta `EnvironmentConfigurator`.
+- `configurator/EnvironmentConfigurator`: Executado antes de **cada** cenário (`initializeContext()`):
+  1. Dropa coleções no MongoDB (`mongoDbManager.cleanDatabase()`).
+  2. Desabilita todos os listeners do RabbitMQ e limpa as filas (`order-generator-queue`, `order-queue`, `sale-callback-queue`).
+  3. Limpa o cache Redis, executa `wireMockServer.resetAll()` e `greenMail.purgeEmailFromAllMailboxes()`.
+- `feature/`: Ações de entrada (`StartOrderBotFeature`, `FindOrderByOrderNumberFeature`, `FindOrdersByPeriodFeature` via `WebTestClientFactory`; `ProcessOrderFeature`, `ProcessOrderGenerationFeature`, `ProcessOrderCallbackFeature` via `RabbitMqManager`).
+- `context/OrderDocumentContext`: Pré-popula `OrderDocument` via `OrderRepositoryHelper`.
+- `datatable/`: POJOs de entrada/saída Gherkin (`@Data @Builder @NoArgsConstructor @AllArgsConstructor`).
+- `verifier/`: Asserções finais com `Awaitility` (`OrderDocumentVerifier`, `MessagingVerifier`, `EmailVerifier`, `EcommerceCheckoutClientVerifier`, `ErrorResponseVerifier`, `OrderBotResponseVerifier`, `OrderFinderResponseVerifier`).
+- `client/stub/`: `ViaCepClientStub` e `EcommerceCheckoutClientStub` configuram stubs no `WireMockServer`.
 
-Use `VirtualWatchService` para tempo determinístico. Controle geradores e serviços externos com os stubs existentes; evite rede externa e dados reais.
+## 3. Catálogo de Steps Reutilizáveis (`# language: pt`)
+Reutilize os steps existentes antes de criar novos. Arquivos ficam em `infrastructure/src/test/resources/features/` (`start-order-bot.feature`, `find-order-by-order-number.feature`, `find-orders-by-period.feature`, `process-order.feature`, `process-order-generation.feature`, `process-order-callback.feature`).
 
-## Fixtures e ambiente
+**Cenario de Fundo (obrigatório para datas determinísticas via `VirtualWatchService`):**
+- `Dado que o sistema seja executado na seguinte data e hora` (`Year | Month | Day | Hour | Minute | Second`)
 
-Fixtures ficam em `infrastructure/src/test/resources/fixtures/`; `ResourceFixture` carrega recursos. Para mensagens esperadas, confira `JsonFixture` e seu mapeamento por fila e chave. Não use credenciais ou dados pessoais e de pagamento reais.
+**Dado / E (Setup):**
+- `Dado que seja informado os dados de Order Bot Request` (`Order Quantity`)
+- `Dado que seja informado os dados de Order Finder Request` (`Start Period Date | End Period Date | Page Number | Page Size`)
+- `Dado que seja informado os dados de Order Generator Request` (`Order Number`)
+- `Dado que seja informado os dados de Order Request` (`Channel Code | Company Code | Store Code | Pos | Order Number | Total Value | Freight Value`)
+- `Dado que seja informado os dados de Order Callback Request` (`Order Number | Invoice Key | Invoice Number | Issuance Date | Invoice Base64 | Status | Error Reason`)
+- `E que seja informado os dados de Customer` / `Shopping Cart Item` / `Payment`
+- `E que existam as Order Document cadastradas` (`Json`) ou `E que existam "<qty>" Order Document cadastradas`
+- `E que existam os seguintes responses disponiveis no endpoint findByZipCode` (`Key | Status | Response`)
+- `E que existam os seguintes responses disponiveis no endpoint authorize-sale` (`Status | Response`)
 
-Não fixe portas de host de Testcontainers: exponha as portas e publique host e porta mapeados por `registerProperties(DynamicPropertyRegistry)`. Não silencie falhas de inicialização. Reuso de containers depende da configuração local e não substitui limpeza dos cenários.
+**Quando (Execução):**
+- `Quando iniciar bot de pedidos`
+- `Quando consultar pedido por order number "<orderNumber>"`
+- `Quando consultar pedidos por periodo`
+- `Quando processar pedido`
+- `Quando processar geracao pedido`
+- `Quando processar callback pedido`
 
-WireMock atualmente usa porta 9090 e GreenMail usa `SMTP_POP3`; conflitos locais podem impedir a execução. Execute suites que compartilham esses serviços sequencialmente. Para efeitos assíncronos use Awaitility com limite explícito; não introduza `Thread.sleep`.
+**Entao / E (Verificação):**
+- `Entao deveria receber "<qty>" Order Bot Response`
+- `Entao deveria receber os dados de Full Order Finder Response` (`Json`)
+- `Entao deveria receber os dados de Half Order Finder Response` / `Entao nao deveria receber nenhum Half Order Finder Response` / `Entao deveria receber "<qty>" Half Order Finder Response`
+- `Entao deveria receber os dados de Error Response` (`Http Status | Message`)
+- `Entao deveria existir as seguintes Order Document na base` (`Json`) / `E nao deveria existir nenhum Order Document na base`
+- `E deveria enviar para o endpoint authorize-sale os requests esperados` (`Request`) / `E nao deveria enviar nenhum request para o endpoint authorize-sale`
+- `E deveria publicar o JSON esperado na fila` / `E nao deveria publicar nenhum JSON na fila` / `E deveria publicar a quantidade esperada de mensagens na fila`
+- `E deveria enviar os e-mails esperados` / `E nao deveria enviar nenhum e-mail`
 
-## Execução
+## 4. Fixtures e `JsonFixture`
+Arquivos em `infrastructure/src/test/resources/fixtures/`:
+- `JsonRequestDataTable.getRequest()`, `JsonResponseDataTable.getResponse()`, `DocumentDataTable.getJson()` e campos de `EmailDataTable` carregam automaticamente qualquer valor que comece com `/fixtures/` via `ResourceFixture`.
+- **Atenção:** `MessagingVerifier` busca o JSON esperado em `JsonFixture.oneJson(MessagingDataTable)`. Ao criar um cenário com novo `Order Number`/`Json Key`:
+  1. Crie o JSON esperado em `infrastructure/src/test/resources/fixtures/`.
+  2. Registre a entrada no bloco `static` de `JsonFixture`.
+
+## 5. Regras Invioláveis (NUNCA faça)
+1. **Nunca** fixe portas de host (`setPortBindings`) em Testcontainers; use `withExposedPorts(...)` e publique host/porta/URL em `registerProperties(DynamicPropertyRegistry)`.
+2. **Nunca** adicione `@AfterAll` chamando `stop()` nos containers; deixe o Ryuk gerenciar o ciclo de vida ao encerrar a JVM.
+3. **Nunca** engula exceções em `AbstractContainerManager.start()`; sempre relance `IllegalStateException`.
+4. **Nunca** use `Thread.sleep` em testes; use `Awaitility` (`atMost` + `pollInterval` + `untilAsserted`).
+5. **Nunca** use assertions do JUnit 4 (`org.junit.Assert.*`) — use JUnit Jupiter (`org.junit.jupiter.api.Assertions.*`, regra Sonar `java:S8715`).
+6. **Nunca** deixe parâmetro de exceção sem uso nomeado: use `catch (Exception _)` (`java:S7467`).
+7. **Nunca** substitua method reference por lambda simples (`java:S1612`).
+8. **Nunca** use dados reais de cartão, CPF/CNPJ reais ou credenciais em `.feature` ou `fixtures/`.
+9. **Nunca** remova o reset de ambiente do `@Before`; cenários devem ser 100% isolados e independentes de ordem.
+
+## 6. Checklist — Novo Cenário de Aceitação
+1. Escolha um `Order Number` único.
+2. Adicione o cenário no `.feature` correspondente em `infrastructure/src/test/resources/features/`.
+3. Crie os arquivos em `infrastructure/src/test/resources/fixtures/` e registre em `JsonFixture.java` (se validar publicação em fila).
+4. Se precisar de novos steps: herde de `StepDefs`, use `@AllArgsConstructor` para injeção Spring, anote com `io.cucumber.java.pt.*`, delegue lógica para `feature/` ou `verifier/`.
+5. Rode a suíte de aceitação e confirme 0 falhas.
+
+## 7. Execução (PowerShell / Bash)
+> **PowerShell:** Sempre coloque flags `-D` com ponto entre aspas. Requer Docker e JDK 25.
 
 ```powershell
+# infrastructure (MongoDB + RabbitMQ + Redis + WireMock + GreenMail)
 mvn -B -pl infrastructure test "-Dtest=RunCucumberTest" "-Dmaven.test.redirectTestOutputToFile=true"
-mvn -U -B clean install "-Dmaven.test.redirectTestOutputToFile=true"
 ```
 
-Requer JDK 25, Docker e dependências Maven disponíveis. O módulo isolado pode exigir `core` instalado. Confirme a seleção do cenário e examine `infrastructure/target/surefire-reports` em caso de falha. Não declare uma funcionalidade concluída se os testes ou a verificação de cobertura requerida forem bloqueados.
-
-## Arquivos de cenário e intenção
-
-| Feature | Comportamento principal |
-|---|---|
-| `start-order-bot.feature` | Entrada HTTP do bot e emissão de respostas |
-| `process-order-generation.feature` | Geração de pedido e integrações necessárias |
-| `process-order.feature` | Persistência e envio ao checkout, inclusive erros e reprocessamento |
-| `process-order-callback.feature` | Aplicação do retorno e envio de nota por e-mail |
-| `find-order-by-order-number.feature` | Consulta individual de pedido |
-| `find-orders-by-period.feature` | Consulta por período, incluindo validação |
-
-Caminho base: `infrastructure/src/test/resources/features/`. Para qualquer extensão, leia a feature relacionada e o `StepDefs` antes de escolher as colunas da `DataTable`. Os dados e resultados existentes são contratos úteis, mas não devem ser copiados cegamente quando contiverem informações que pareçam pessoais ou de pagamento.
-
-## Catálogo de steps reutilizáveis
-
-### Tempo e preparação
-
-- `que o sistema seja executado na seguinte data e hora`: colunas `Year | Month | Day | Hour | Minute | Second`; use em cenários que dependem do relógio.
-- `que existam as Order Document cadastradas`: tabela com `Json` apontando para recursos em `/fixtures/`.
-- `que existam "<quantidade>" Order Document cadastradas`: preparação em quantidade conforme o step existente.
-- `que seja informado os dados de Order Bot Request`, `Order Finder Request`, `Order Generator Request` ou `Order Callback Request`.
-- `que seja informado os dados de Order Request`, `Customer`, `Shopping Cart Item` e `Payment`; também existem steps para dados gerados e CEPs gerados.
-- Para `Order Request`, a feature atual usa `Channel Code | Company Code | Store Code | Pos | Order Number | Total Value | Freight Value`. Para itens, usa `Code | Quantity | Value`; para callback, consulte as colunas da feature correspondente.
-- `que existam os seguintes responses disponiveis no endpoint findByZipCode` e `... no endpoint authorize-sale`: configure stubs do ViaCEP e do checkout; consulte os exemplos para `Status` e `Response`.
-
-### Ação e verificação
-
-- `Quando iniciar bot de pedidos` / `Quando processar geracao pedido` / `Quando processar pedido` / `Quando processar callback pedido`.
-- `Quando consultar pedido por order number "<numero>"` / `Quando consultar pedidos por periodo`.
-- `Entao deveria existir as seguintes Order Document na base` / `nao deveria existir nenhum Order Document na base`.
-- `deveria receber os dados de Full Order Finder Response`, `... Half Order Finder Response`, quantidade ou ausência de respostas, e dados de `Error Response`.
-- `deveria publicar o JSON esperado na fila`, `nao deveria publicar nenhum JSON na fila` ou `deveria publicar a quantidade esperada de mensagens na fila`.
-- `deveria enviar para o endpoint authorize-sale os requests esperados` / `nao deveria enviar nenhum request para o endpoint authorize-sale`.
-- `deveria enviar os e-mails esperados` / `nao deveria enviar nenhum e-mail`.
-
-A classificação acima descreve a intenção; Gherkin usa `Dado`, `Quando`, `Entao` e `E` conforme a feature. As expressões e assinaturas exatas são definidas nas anotações, inclusive parâmetros entre aspas.
-
-## Ciclo de um cenário
-
-1. `SpringContextStepDefs` cria o contexto Spring de teste. Seu `@DynamicPropertySource` inicia managers de containers em paralelo e registra as propriedades ao final.
-2. O `@Before` chama `StepDefs.initializeContext()`: o ambiente é limpo e `transitionDataTable` é recriada. Não coloque estado de cenário permanente em campos estáticos adicionais.
-3. Steps preparam o estado e guardam dados de transição. A camada `feature/` dispara o endpoint WebFlux ou a mensagem de entrada; não replique regras de aplicação em steps.
-4. `verifier/` verifica a resposta ou os efeitos: documento, mensagem, chamada HTTP e e-mail. Para testar ausência de efeito, verifique explicitamente o efeito ausente.
-5. Crie fixtures de recursos quando necessário e mantenha nomes que deixem claro o cenário. `ResourceFixture` carrega texto e normaliza JSON; respeite a semântica de cada DataTable.
-
-## Detalhes de mensageria
-
-`MessagingVerifier` usa `JsonFixture.oneJson(MessagingDataTable)` para encontrar o esperado por nome de fila e chave. Atualmente há um mapa em `JsonFixture` com entrada para `order-queue`; ao acrescentar uma chave testada por esse verifier, acrescente o JSON e a entrada correspondente. A busca esperada deve produzir valor não nulo antes da asserção.
-
-O verifier aguarda a presença de mensagem com Awaitility e depois lê o conteúdo da fila. A leitura de mensagens pode consumi-las: não acrescente polling que as remova em cada tentativa. Para quantidade, o verifier aguarda a contagem esperada. Ao testar ausência, considere o prazo e o significado da ausência para não tirar conclusões prematuras.
-
-## Exemplo de desenho de cenário
-
-Para um novo erro de callback, prepare o relógio, um documento de pedido e o callback com a condição desejada; execute `processar callback pedido`; verifique o documento final e se o e-mail foi ou não enviado. Use um identificador fictício distinto, fixture consistente e dados sintéticos. O caso de uso atual ignora callback cujo status não seja `PROCESSED` ou `ERROR`; consulte o código antes de mudar essa expectativa.
-
-Para nova consulta HTTP, prepare documentos, informe os parâmetros, execute o step de consulta e valide resposta, ordenação ou erro apenas quando essas propriedades fizerem parte do contrato. Cenários de borda devem explicar o efeito externo, não o nome de uma classe interna.
-
-## Checklist e diagnóstico
-
-1. O cenário possui contexto, ação única e resultado verificável? Reutiliza steps existentes?
-2. O tempo é controlado e os dados são fictícios? As fixtures são completas e independentes de ordem?
-3. As filas, o banco e os stubs foram limpos? Caso haja falha intermitente, verifique readiness e sincronização antes de aumentar tempos arbitrariamente.
-4. WireMock usa a porta 9090 e GreenMail a configuração `SMTP_POP3`; verifique conflito de porta em execuções paralelas. Testcontainers devem usar portas de host mapeadas dinamicamente.
-5. Verifique JDK, Docker, conectividade das imagens e logs do Surefire. Caso o core não esteja instalado, rode o reactor; não desligue containers ou testes para produzir sucesso artificial.
-6. Confirme seleção e resultado no relatório Cucumber e no Surefire; rode o build completo previsto em `AGENTS.md` para alterações funcionais.
+Logs completos: `infrastructure/target/surefire-reports/io.cucumber.junit.platform.engine.CucumberTestEngine-output.txt`.
+Relatório HTML: `infrastructure/target/cucumber-reports/cucumber-report.html`.
