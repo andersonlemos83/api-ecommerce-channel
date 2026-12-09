@@ -30,6 +30,14 @@ public class ErrorResponseDtoTest {
     }
 
     @Test
+    void givenNullTokenWhenCallingHttpStatusDeserializerDirectlyThenShouldReturnNull() {
+        try (var parser = JSON_MAPPER.createParser("null")) {
+            parser.nextToken();
+            assertNull(new ErrorResponseDto.HttpStatusDeserializer().deserialize(parser, null));
+        }
+    }
+
+    @Test
     void givenNullHttpStatusWhenDeserializingErrorResponseDtoThenShouldReturnNullHttpStatus() {
         ErrorResponseDto dto = JSON_MAPPER.readValue("{\"httpStatus\":null,\"message\":\"Erro\"}", ErrorResponseDto.class);
         assertNull(dto.getHttpStatus());
