@@ -16,12 +16,12 @@ public class EmailStepDefs extends StepDefs {
     private final EmailVerifier emailVerifier;
 
     @E("^deveria enviar os e-mails esperados$")
-    public void deveriaEnviarOsEmailsEsperados(List<EmailDataTable> emailDataTableList) throws Exception {
+    public void deveriaEnviarOsEmailsEsperados(List<EmailDataTable> emailDataTableList) {
         emailVerifier.verify(emailDataTableList);
     }
 
     @E("^nao deveria enviar nenhum e-mail")
-    public void naoDeveriaEnviarNenhumEmail() throws Exception {
+    public void naoDeveriaEnviarNenhumEmail() {
         emailVerifier.verify(emptyList());
     }
 }

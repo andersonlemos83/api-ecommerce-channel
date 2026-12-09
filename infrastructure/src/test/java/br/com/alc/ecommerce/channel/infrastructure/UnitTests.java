@@ -1,5 +1,6 @@
 package br.com.alc.ecommerce.channel.infrastructure;
 
+import br.com.alc.ecommerce.channel.infrastructure.adapter.output.OrderInvoicerOutPortImplTest;
 import br.com.alc.ecommerce.channel.infrastructure.config.BeanConfigurationTest;
 import br.com.alc.ecommerce.channel.infrastructure.dto.error.ErrorResponseDtoTest;
 import br.com.alc.ecommerce.channel.infrastructure.email.impl.CustomerInvoiceEmailSenderImplTest;
@@ -13,6 +14,7 @@ import org.junit.platform.suite.api.SuiteDisplayName;
 @SelectClasses({
         BeanConfigurationTest.class,
         ErrorResponseDtoTest.class,
+        OrderInvoicerOutPortImplTest.class,
         CustomerInvoiceEmailSenderImplTest.class,
         MessagingProducerImplTest.class,
         OrderControllerTest.class
